@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ativo Operante - Login</title>
+    <link rel="stylesheet" href="style/style_index.css">
+</head>
+<body>
+<div class="container">
+    <div class="left-panel">
+        <h1>Ativo Operante</h1>
+        <p>Sistema de denúncias cidadãs para uma cidade mais participativa e transparente.</p>
+    </div>
+
+    <div class="right-panel">
+        <!-- Formulário de Login -->
+        <div id="loginForm" class="form-container active">
+            <h2>Entrar</h2>
+            <div id="loginError" class="error-message"></div>
+            <form onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label for="loginEmail">E-mail:</label>
+                    <input type="email" id="loginEmail" required>
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Senha:</label>
+                    <input type="password" id="loginPassword" required>
+                </div>
+                <button type="submit" class="btn">Entrar</button>
+            </form>
+            <div class="switch-form">
+                <p>Não tem conta? <a href="#" onclick="showRegister()">Cadastre-se</a></p>
+            </div>
+        </div>
+
+        <!-- Formulário de Cadastro -->
+        <div id="registerForm" class="form-container">
+            <h2>Cadastrar</h2>
+            <div id="registerError" class="error-message"></div>
+            <div id="registerSuccess" class="success-message"></div>
+            <form onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label for="registerCpf">CPF:</label>
+                    <input type="text" id="registerCpf" required maxlength="14" placeholder="000.000.000-00">
+                </div>
+                <div class="form-group">
+                    <label for="registerEmail">E-mail:</label>
+                    <input type="email" id="registerEmail" required>
+                </div>
+                <div class="form-group">
+                    <label for="registerPassword">Senha:</label>
+                    <input type="password" id="registerPassword" required minlength="6">
+                </div>
+                <button type="submit" class="btn">Cadastrar</button>
+            </form>
+            <div class="switch-form">
+                <p>Já tem conta? <a href="#" onclick="showLogin()">Entrar</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:8080';
+
+    // Alternar entre formulários
+    function showLogin() {
+        document.getElementById('loginForm').classList.add('active');
+        document.getElementById('registerForm').classList.remove('active');
+        clearMessages();
+    }
+
+    function showRegister() {
+        document.getElementById('registerForm').classList.add('active');
+        document.getElementById('loginForm').classList.remove('active');
+        clearMessages();
+    }
+
+    function clearMessages() {
+        document.getElementById('loginError').style.display = 'none';
+        document.getElementById('registerError').style.display = 'none';
+        document.getElementById('registerSuccess').style.display = 'none';
+    }
+
+    // Formatação de CPF
+    document.getElementById('registerCpf').addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        value = value.replace(/(\d{3})(\d)/, '$1.$2');
+        value = value.replace(/(\d{3})(\d)/, '$1.$2');
+        value = value.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+        e.target.value = value;
+    });
+
+    // Handle Login
+    async function handleLogin(event) {
+        event.preventDefault();
+
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+
+        try {
+            const response = await fetch(`${API_BASE}/acesso/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    email: email,
+                    senha: password
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                // Salvar dados do usuário
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('userId', data.id);
+                localStorage.setItem('userEmail', data.email);
+                localStorage.setItem('userLevel', data.nivel);
+
+                // Redirecionar baseado no nível
+                if (data.nivel === 1) {
+                    window.location.href = 'admin.html';
+                } else {
+                    window.location.href = 'usuario.html';
+                }
+            } else {
+                showError('loginError', data.mensagem || 'Erro no login');
+            }
+        } catch (error) {
+            showError('loginError', 'Erro de conexão com o servidor');
+        }
+    }
+
+    // Handle Register
+    async function handleRegister(event) {
+        event.preventDefault();
+
+        const cpf = document.getElementById('registerCpf').value.replace(/\D/g, '');
+        const email = document.getElementById('registerEmail').value;
+        const password = document.getElementById('registerPassword').value;
+
+        if (cpf.length !== 11) {
+            showError('registerError', 'CPF deve ter 11 dígitos');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/apis/usuario/cadastro`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    cpf: cpf,
+                    email: email,
+                    senha: password
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showSuccess('registerSuccess', 'Cadastro realizado com sucesso! Faça login para continuar.');
+                document.getElementById('registerForm').querySelector('form').reset();
+                setTimeout(() => {
+                    showLogin();
+                }, 2000);
+            } else {
+                showError('registerError', data.mensagem || 'Erro no cadastro');
+            }
+        } catch (error) {
+            showError('registerError', 'Erro de conexão com o servidor');
+        }
+    }
+
+    function showError(elementId, message) {
+        const element = document.getElementById(elementId);
+        element.textContent = message;
+        element.style.display = 'block';
+    }
+
+    function showSuccess(elementId, message) {
+        const element = document.getElementById(elementId);
+        element.textContent = message;
+        element.style.display = 'block';
+    }
+
+    // Verificar se já está logado
+    window.onload = function() {
+        const token = localStorage.getItem('token');
+        const userLevel = localStorage.getItem('userLevel');
+
+        if (token && userLevel) {
+            if (userLevel === '1') {
+                window.location.href = 'admin.html';
+            } else {
+                window.location.href = 'usuario.html';
+            }
+        }
+    };
+</script>
+</body>
+</html>
